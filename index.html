@@ -458,7 +458,7 @@ function heredar(){const c=crias().sort((a,b)=>b.grow-a.grow)[0],p=me.pair,g0=me
 let ents=[];
 function updateNpcs(dt){clock+=dt;ents=[me,...npcs];
  updateNido(dt);
- npcs.forEach((n,i)=>{if(n.k=='deino'){if(!n.dead)return pensarDeino(n,dt);n.dead+=dt;if(n.dead>60||(n.meat<=0&&n.dead>15))npcs[i]=makeDeino();return}if(n.dead){n.dead+=dt;if(n.hijo||n.crecido||n.padre){if(n.dead>60){n.oculto=true;n.meat=0}return}if(n.dead>60||(n.meat<=0&&n.dead>15)){
+ (RED.cliente?[]:npcs).forEach((n,i)=>{if(n.k=='deino'){if(!n.dead)return pensarDeino(n,dt);n.dead+=dt;if(n.dead>60||(n.meat<=0&&n.dead>15))npcs[i]=makeDeino();return}if(n.dead){n.dead+=dt;if(n.hijo||n.crecido||n.padre){if(n.dead>60){n.oculto=true;n.meat=0}return}if(n.dead>60||(n.meat<=0&&n.dead>15)){
    // jugando como T. rex, la nueva hembra tarda dos días
    if(n.k=='trex'&&me.k=='trex'){n.oculto=true;n.meat=0;if(n.dead>DIA*2){const e=make('trex',1,900);e.sex='H';npcs[i]=e}}else if(npcs.filter(o=>o.k==n.k&&!o.dead).length>=CANT[n.k])n.borrar=true;else npcs[i]=renacer(n)}return}pensar(n,dt)});npcs=npcs.filter(n=>!n.borrar)}
 function move(e,sp,dt){e.moved=performance.now();const m=tile(e.x,e.y);if(m==4)sp*=.6;if(m==6&&e.k!='deino')sp*=.5;
@@ -700,10 +700,10 @@ new MutationObserver(pintar).observe($('tactil'),{subtree:true,childList:true,ch
 
 let peer,conns=[],host;const est=t=>$('rEst').textContent=t;
 const nombre=()=>$('rNom').value.trim().toUpperCase()||'DINO';
-const limpiar=()=>{peer&&peer.destroy();conns=[];RED.otros={};RED.seed=null};
+const limpiar=()=>{peer&&peer.destroy();conns=[];RED.otros={};RED.seed=null;RED.cliente=false};
 $('rAbrir').onclick=()=>$('rCaja').hidden=!$('rCaja').hidden;
 for(const i of['rNom','rCod'])$(i).addEventListener('keydown',e=>e.stopPropagation());
-function recibir(c,m){if(!m)return;
+function recibir(c,m){if(!m||extra(c,m))return;
  if(m.t=='isla'){RED.seed=m.seed;est('¡Conectado! Elegí tu dino.')}
  else if(m.t=='lleno'){est('La partida está llena (5).')}
  else if(m.t=='chau'){delete RED.otros[m.id]}
@@ -714,9 +714,28 @@ $('rCrear').onclick=()=>{if(!window.Peer)return est('No cargó la conexión. Rev
  peer=new Peer('theprehistoric-'+cod);peer.on('open',()=>est('Código: '+cod+' — pasalo y elegí tu dino.'));peer.on('error',e=>est('Error: '+e.type));
  peer.on('connection',c=>c.on('open',()=>{if(conns.length>=4){c.send({t:'lleno'});return setTimeout(()=>c.close(),500)}conns.push(c);escuchar(c);c.send({t:'isla',seed:RED.seed})}))};
 $('rUnir').onclick=()=>{const cod=$('rCod').value.trim().toUpperCase();if(!window.Peer||cod.length!=5)return est('Poné el código de 5 letras.');limpiar();host=false;est('Conectando…');
- peer=new Peer();peer.on('error',e=>est(e.type=='peer-unavailable'?'No existe esa partida.':'Error: '+e.type));peer.on('open',()=>{const c=peer.connect('theprehistoric-'+cod);conns=[c];escuchar(c)})};
-const original=start;start=(k,s)=>original(k,RED.seed??s);
-setInterval(()=>{if(!peer||!me||!RED.seed||semilla!==RED.seed||me.hp<=0)return;const m={t:'p',id:peer.id,nom:nombre(),k:me.k,x:me.x,y:me.y,a:me.a,step:me.step,grow:me.grow,atk:me.cd>.1?.3:0,agach:!!me.agach,sleep:!!me.sleep,lleva:me.lleva||0,mv:performance.now()-me.moved<120};conns.forEach(c=>c.open&&c.send(m))},80);
+ peer=new Peer();peer.on('error',e=>est(e.type=='peer-unavailable'?'No existe esa partida.':'Error: '+e.type));peer.on('open',()=>{RED.anfitrion='theprehistoric-'+cod;const c=peer.connect(RED.anfitrion);conns=[c];escuchar(c)})};
+const original=start;start=(k,s)=>{original(k,RED.seed??s);RED.juntar=RED.cliente};
+// etapa 2: el que creó la partida manda los animales; los golpes entre jugadores viajan por él
+let uid=0,espejo=new Map();
+const F=['k','x','y','a','step','hp','dead','meat','meat0','grow','sex','g','bleed','sleep','oculto','barra'];
+const enviar=m=>conns.forEach(c=>c.open&&c.send(m));
+function extra(c,m){
+ if(m.t=='isla'){RED.cliente=true;espejo=new Map()}
+ if(m.t=='a'){if(!RED.cliente||!me||semilla!==RED.seed)return true;const ahora=performance.now();
+  npcs=m.l.map(([id,mv,atk,reloj,...v])=>{let n=espejo.get(id);if(!n){n={uid:id,cd:0,angry:0,think:0};espejo.set(id,n)}F.forEach((k,i)=>n[k]=v[i]??0);if(n.barra)n.barra=clock+n.barra-reloj;n.moved=mv?ahora+200:0;n.atk=atk;return n});return true}
+ if(m.t=='golpe'){const n=npcs.find(n=>n.uid===m.uid);if(host&&n&&!n.dead){n.hp-=m.d;n.angry=5;n.barra=clock+4;if(n.hp<=0)matar(n)}return true}
+ if(m.t=='come'){const n=npcs.find(n=>n.uid===m.uid);if(host&&n)n.meat=Math.max(0,n.meat-m.q);return true}
+ if(m.t=='dano'){if(m.to===peer.id){if(run&&me.hp>0){me.hp-=m.d;me.sleep=false;me.cause='atacado por '+m.nom;say(m.nom+' te atacó: -'+m.d)}}else if(host)conns.forEach(d=>d.peer===m.to&&d.send(m));return true}
+ if(m.t=='p'&&RED.juntar&&!host&&m.id===RED.anfitrion){me.x=m.x;me.y=m.y;RED.juntar=false}
+ return false}
+const g0=golpear;golpear=(a,t,x)=>{const r=g0(a,t,x);if(RED.cliente&&a===me&&t.uid)enviar({t:'golpe',uid:t.uid,d:r.d});return r};
+const e0=eat;eat=()=>{const antes=npcs.filter(n=>n.dead).map(n=>[n,n.meat]);e0();if(RED.cliente)for(const[n,q]of antes)if(n.meat<q)enviar({t:'come',uid:n.uid,q:q-n.meat})};
+const a0=attack;attack=()=>{const cd=me.cd;a0();if(!peer||cd>0||!(me.cd>0))return;for(const[id,o]of Object.entries(RED.otros))if(near(o,alcance(me,o)+8)&&Math.cos(Math.atan2(o.y-me.y,o.x-me.x)-me.a)>.2){const d=Math.round(fuerza(me));enviar({t:'dano',to:id,d,nom:nombre()});say('Atacaste a '+o.nom+': '+d);break}};
+setInterval(()=>{if(!host||!conns.length||!me||semilla!==RED.seed)return;enviar({t:'a',l:npcs.map(n=>[n.uid||(n.uid=++uid),performance.now()-n.moved<150,n.atk>0?n.atk:0,clock,...F.map(k=>k=='barra'?(n.barra>clock?n.barra:0):n[k]??0)])})},150);
+const hud=document.createElement('div');hud.style.cssText='position:fixed;z-index:3;top:6px;left:50%;transform:translateX(-50%);pointer-events:none;color:#fff;font:bold 13px Courier New;text-shadow:1px 1px 2px #000;text-align:center;white-space:pre';document.body.append(hud);
+setInterval(()=>{if(!peer||!run||!me){hud.textContent='';return}const l=Object.values(RED.otros);hud.textContent=l.length?l.map(o=>{const x=(o.x-o.y)-(me.x-me.y),y=(o.x+o.y-me.x-me.y)/2,i=(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8;return o.nom+' '+'→↘↓↙←↖↑↗'[i]+' '+Math.round(Math.hypot(x,y)/16)+' m'}).join('\n'):'Sin otros jugadores'},250);
+setInterval(()=>{if(!peer||!me||!RED.seed||me.hp<=0)return;if(semilla!==RED.seed){if(run)start(me.k);return}const m={t:'p',id:peer.id,nom:nombre(),k:me.k,x:me.x,y:me.y,a:me.a,step:me.step,grow:me.grow,atk:me.cd>.1?.3:0,agach:!!me.agach,sleep:!!me.sleep,lleva:me.lleva||0,mv:performance.now()-me.moved<120};conns.forEach(c=>c.open&&c.send(m))},80);
 setInterval(()=>{for(const[id,o]of Object.entries(RED.otros)){if(performance.now()-o.visto>4000){delete RED.otros[id];continue}o.x+=(o.tx-o.x)*.35;o.y+=(o.ty-o.y)*.35}$('red').hidden=run},33);
 })();
 </script></body></html>
