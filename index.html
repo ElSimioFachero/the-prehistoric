@@ -171,7 +171,7 @@ function golpear(a,t,m=1){const emb=a==me&&me.bufo>0,d=Math.round(fuerza(a)*(emb
 function pensar(n,dt){
  n.think-=dt;n.susto-=dt;n.comiendo-=dt;n.angry-=dt;n.cd-=dt;n.atk-=dt;n.rest-=dt;n.bite-=dt;
  const s=SP[n.k],dino=esDino(n.k),carn=dino&&s[1];
- salud(n,dt,n.corria);if(n.hp<=0)return matar(n);n.corria=false;n.espCd-=dt;if(n.atur>0){n.atur-=dt;n.esp=null;return}if(n.esp)return avanzarEsp(dt,n);if(n.rugFin>clock&&!(n.angry>0))return;const dormia=n.sleep;n.sleep=false;
+ salud(n,dt,n.corria);if(n.hp<=0)return matar(n);n.corria=false;n.espCd-=dt;if(n.atur>0){n.atur-=dt;n.esp=null;return}if(n.esp)return avanzarEsp(dt,n);if(n.rugFin>clock&&!(n.angry>0))return;const dormia=n.sleep;n.sleep=false;if(dormia&&!(n.angry>0)){const J=ents.filter(o=>(o===me||o.jug)&&!o.dead);if(J.some(o=>o.agach&&dist(n,o)<200)&&!J.some(o=>!o.agach&&dist(n,o)<110)){n.sleep=true;return}}
  if(dino){n.hunger=Math.max(0,n.hunger-.45*dt);n.thirst=Math.max(0,n.thirst-.6*sedF()*dt);
   if(!n.hunger||!n.thirst)n.hp-=3*dt;else if(n.hunger>35&&n.thirst>35){if(!(n.bleed>0||n.inf>0))n.hp+=(dormia?5:2)*dt;n.grow=Math.min(1,n.grow+dt/480)}
   if(n.hp<=0)return matar(n);n.hp=Math.min(maxHp(n),n.hp)}
@@ -684,7 +684,7 @@ addEventListener('touchstart',()=>{TACTIL=true},{passive:true});
 $('menu').addEventListener('click',()=>{if(TACTIL&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})});}
 </script>
 
-<div id="red"><button id="rAbrir">👥 Multijugador · v7</button><div id="rCaja" hidden>
+<div id="red"><button id="rAbrir">👥 Multijugador · v8</button><div id="rCaja" hidden>
 <input id="rNom" maxlength="10" placeholder="Tu nombre"><button id="rCrear">Crear partida</button>
 <input id="rCod" maxlength="5" placeholder="Código"><button id="rUnir">Unirse</button><p id="rEst">Creá una partida o poné el código.</p></div></div>
 <style>#red{position:fixed;z-index:20;top:6px;right:6px;text-align:right}#rCaja{background:#14322fee;border:2px solid #d8b45a;padding:8px;width:240px}#red input{width:90%;margin:3px;padding:8px;font:inherit;text-transform:uppercase}#red button{margin:3px;padding:8px 10px}
@@ -710,18 +710,18 @@ function recibir(c,m){if(!m||extra(c,m))return;
  else if(m.t=='p'&&SP[m.id&&m.k]){const o=RED.otros[m.id]||(RED.otros[m.id]={x:m.x,y:m.y});const{x,y,t,mv,...r}=m;Object.assign(o,r,{tx:x,ty:y,moved:mv?performance.now()+150:0,visto:performance.now()});
   if(host)for(const d of conns)if(d!==c&&d.open)d.send(m)}}
 function escuchar(c){c.on('data',m=>recibir(c,m));c.on('close',()=>{conns=conns.filter(d=>d!==c);delete RED.otros[c.peer];if(host)conns.forEach(d=>d.send({t:'chau',id:c.peer}));else{est('Se cortó la partida.');RED.otros={}}})}
-$('rCrear').onclick=()=>{if(!window.Peer)return est('No cargó la conexión. Revisá internet.');limpiar();host=true;const cod=Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');RED.seed=Math.random()*1e9|0;est('Creando…');
- peer=new Peer('theprehistoric-'+cod);peer.on('open',()=>est('Código: '+cod+' — pasalo y elegí tu dino.'));peer.on('error',e=>est('Error: '+e.type));
+$('rCrear').onclick=()=>{if(!window.Peer)return est('No cargó la conexión. Revisá internet.');limpiar();host=true;const cod=Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');RED.seed=pendiente?pendiente.seed:Math.random()*1e9|0;est('Creando…');
+ peer=new Peer('theprehistoric-'+cod);peer.on('open',()=>{if(pendiente){retomar();alert('Partida retomada. Código: '+cod)}else est('Código: '+cod+' — pasalo y elegí tu dino.')});peer.on('error',e=>est('Error: '+e.type));
  peer.on('connection',c=>c.on('open',()=>{if(conns.length>=4){c.send({t:'lleno'});return setTimeout(()=>c.close(),500)}conns.push(c);escuchar(c);c.send({t:'isla',seed:RED.seed})}))};
 $('rUnir').onclick=()=>{const cod=$('rCod').value.trim().toUpperCase();if(!window.Peer||cod.length!=5)return est('Poné el código de 5 letras.');limpiar();host=false;est('Conectando…');
  peer=new Peer();peer.on('error',e=>est(e.type=='peer-unavailable'?'No existe esa partida.':'Error: '+e.type));peer.on('open',()=>{RED.anfitrion='theprehistoric-'+cod;const c=peer.connect(RED.anfitrion);conns=[c];escuchar(c)})};
-const original=start;start=(k,s)=>{const g=host&&peer&&semilla===RED.seed?{npcs,trozos,clock,yo:me}:null;original(k,RED.seed??s);if(g){({npcs,trozos,clock}=g);for(const n of npcs)if(n.pair===g.yo)n.pair=null}nacer()};
+const original=start;start=(k,s)=>{const g=host&&peer&&semilla===RED.seed?{npcs,trozos,clock,plants,clima,tClima,yo:me}:null;original(k,RED.seed??s);if(g){({npcs,trozos,clock,plants,clima,tClima}=g);for(const n of npcs)if(n.pair===g.yo)n.pair=null}nacer()};
 // etapa 2: el que creó la partida manda los animales; los golpes entre jugadores viajan por él
 let uid=0,espejo=new Map();
 const F=['k','x','y','a','step','hp','dead','meat','meat0','grow','sex','g','bleed','sleep','oculto','barra','mg'];
 const enviar=m=>conns.forEach(c=>c.open&&c.send(m));
 function extra(c,m){
- if(m.t=='isla'){RED.cliente=true;espejo=new Map()}
+ if(m.t=='isla'){RED.cliente=true;espejo=new Map();setTimeout(()=>enviar({t:'hola',id:peer.id,nom:nombre()}),300)}
  if(m.t=='a'){if(!RED.cliente||!me||semilla!==RED.seed)return true;const ahora=performance.now();
   npcs=m.l.map(([id,mv,atk,reloj,...v])=>{let n=espejo.get(id);if(!n){n={uid:id,cd:0,angry:0,think:0};espejo.set(id,n)}F.forEach((k,i)=>n[k]=v[i]??0);if(n.barra)n.barra=clock+n.barra-reloj;n.moved=mv?ahora+200:0;n.atk=atk;return n});return true}
  if(m.t=='golpe'){const n=npcs.find(n=>n.uid===m.uid);if(host&&n&&!n.dead){n.hp-=m.d;n.angry=8;n.sleep=false;const q=prox(m.de);if(q)n.foe=q;n.barra=clock+4;if(n.hp<=0)matar(n)}return true}
@@ -747,6 +747,12 @@ const aHost=m=>host?extra(null,m):enviar(m);
 const pedir=(to,q,mg)=>aHost({t:'s',to,q,de:peer.id,nom:nombre(),mg});
 let pedidos={},nidos=[];RED.nidos=[];
 function social(m){
+ if(m.t=='e'){if(RED.cliente&&me&&semilla===RED.seed){({clock,clima,tClima}=m);trozos=m.tz;if(m.p)plants=m.p.map(([x,y,food])=>({x,y,food}))}return true}
+ if(m.t=='planta'){const p=host&&plants.find(p=>p.x===m.x&&p.y===m.y);if(p)p.food=0;return true}
+ if(m.t=='tz'){const z=host&&trozos.find(z=>z.x===m.x&&z.y===m.y);if(z){z.meat-=m.q;if(z.meat<=0)trozos=trozos.filter(a=>a!==z)}return true}
+ if(m.t=='suelta'){if(host)trozos.push(m.z);return true}
+ if(m.t=='hola'){const d=guardados[m.nom];if(host&&d)conns.forEach(c=>c.peer===m.id&&c.send({t:'vuelve',d}));return true}
+ if(m.t=='vuelve'){restaurar(m.d);say('Recuperaste tu dino guardado');return true}
  if(m.t=='s'){if(m.to!==peer.id){if(host)conns.forEach(d=>d.peer===m.to&&d.send(m));return true}
   if(m.q=='inv'||m.q=='par'){pedidos[m.de]={...m,hasta:performance.now()+20000};say(m.nom+(m.q=='inv'?' te invita a su manada':' quiere ser tu pareja'))}
   if(m.q=='ok'){say(m.nom+' entró a tu manada')}
@@ -785,9 +791,28 @@ setInterval(()=>{const L=[];
   if(RED.mg)L.push([null,'Salir de la manada',()=>{RED.mg=RED.par=null}])}
  const s=L.map(x=>x[1]).join('|');if(s===firma)return;firma=s;acc.textContent='';
  for(const[ic,t,fn]of L){const b=document.createElement('button');b.style.cssText='margin:0;padding:4px 8px;display:flex;align-items:center;gap:6px;font-size:13px;touch-action:none';if(ic){const i=new Image();i.src=I[ic];i.width=34;b.append(i)}b.append(t);b.onpointerdown=e=>{e.preventDefault();if(fn){fn();firma=''}};acc.append(b)}},300);
+// mismo mundo para todos: hora, clima, bayas y carne suelta las manda el creador
+const u0=updateClima;updateClima=dt=>{if(!RED.cliente)u0(dt)};
+let tic=0;setInterval(()=>{if(!host||!conns.length||!me||semilla!==RED.seed)return;const m={t:'e',clock,clima,tClima,tz:trozos};if(tic++%4==0)m.p=plants.map(p=>[p.x,p.y,p.food]);enviar(m)},400);
+const e1=eat;eat=()=>{const b=plants.filter(p=>p.food>=1),t=trozos.map(z=>[z,z.meat]);e1();if(!RED.cliente)return;for(const p of b)if(p.food<1)enviar({t:'planta',x:p.x,y:p.y});for(const[z,q]of t)if(z.meat<q)enviar({t:'tz',x:z.x,y:z.y,q:q-z.meat})};
+const k1=cargar;cargar=()=>{const t=trozos.map(z=>[z,z.meat]),antes=new Set(trozos);k1();if(!RED.cliente)return;for(const z of trozos)if(!antes.has(z))enviar({t:'suelta',z});for(const[z,q]of t)if(z.meat<q||!trozos.includes(z))enviar({t:'tz',x:z.x,y:z.y,q:trozos.includes(z)?q-z.meat:q})};
+// etapa 4: partida del grupo
+const CG='prehistoric-grupo';let guardados={},pendiente=null;
+const FUERA=['tgt','foe','amenaza','pair','nid','esp','ft','moved','ancla'];
+const mio=()=>({k:me.k,x:me.x,y:me.y,grow:me.grow,sex:me.sex,hp:me.hp,hunger:me.hunger,thirst:me.thirst,mg:RED.mg,par:RED.par});
+const leer=()=>{try{return JSON.parse(localStorage.getItem(CG))}catch(e){return null}};
+function guardarGrupo(aviso){if(!host||!me||me.hp<=0||semilla!==RED.seed)return;
+ for(const o of Object.values(RED.otros))if(o.hp>0)guardados[o.nom]={k:o.k,x:o.x,y:o.y,grow:o.grow,sex:o.sex,hp:o.hp,hunger:o.hunger,thirst:o.thirst,mg:o.mg,par:o.par};
+ try{localStorage.setItem(CG,JSON.stringify({seed:RED.seed,yo:mio(),g:me.g,guardados,npcs,plants,trozos,clock,clima,tClima,gid,uid,nidos:nidos.map(n=>({...n,resta:n.nace-Date.now()}))},(k,v)=>FUERA.includes(k)?undefined:v));if(aviso)say('Partida del grupo guardada')}catch(e){say('No se pudo guardar')}}
+function restaurar(d){RED.mg=d.mg||null;RED.par=d.par||null;RED.k=d.k;sexo=d.sex;start(d.k);const{k,mg,par,...r}=d;Object.assign(me,r)}
+const bg=document.createElement('button');bg.textContent='Guardar grupo';const bc=document.createElement('button');bc.textContent='Continuar grupo guardado';$('rCaja').insertBefore(bg,$('rEst'));$('rCaja').insertBefore(bc,$('rEst'));
+bg.onclick=()=>{if(!host)return est('Solo guarda quien creó la partida.');guardarGrupo(true);est('Guardado en este dispositivo.')};
+bc.onclick=()=>{const d=leer();if(!d)return est('No hay partida de grupo guardada acá.');pendiente=d;$('rCrear').onclick()};
+function retomar(){const d=pendiente;pendiente=null;RED.seed=d.seed;guardados=d.guardados||{};restaurar(d.yo);({npcs,plants,trozos,clock,clima,tClima,gid}=d);me.g=d.g;uid=d.uid;nidos=d.nidos.map(n=>({...n,nace:Date.now()+n.resta}))}
+setInterval(()=>{if(run)guardarGrupo()},20000);
 const hud=document.createElement('div');hud.style.cssText='position:fixed;z-index:3;top:6px;left:50%;transform:translateX(-50%);pointer-events:none;color:#fff;font:bold 13px Courier New;text-shadow:1px 1px 2px #000;text-align:center;white-space:pre';document.body.append(hud);
 setInterval(()=>{if(!peer||!run||!me){hud.textContent='';return}const l=Object.values(RED.otros);hud.textContent=l.length?l.map(o=>{const x=(o.x-o.y)-(me.x-me.y),y=(o.x+o.y-me.x-me.y)/2,i=(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8;return (amigo(o)?(RED.par===o.id?'♥ ':'🐾 '):'')+o.nom+' '+'→↘↓↙←↖↑↗'[i]+' '+Math.round(Math.hypot(x,y)/16)+' m'}).join('\n'):'Sin otros jugadores'},250);
-setInterval(()=>{if(!peer||!me||!RED.seed||me.hp<=0)return;if(semilla!==RED.seed){if(run)start(me.k);return}const m={t:'p',id:peer.id,nom:nombre(),k:me.k,x:me.x,y:me.y,a:me.a,step:me.step,grow:me.grow,atk:me.cd>.1?.3:0,agach:!!me.agach,sleep:!!me.sleep,sex:me.sex,mg:RED.mg,lleva:me.lleva||0,mv:performance.now()-me.moved<120};conns.forEach(c=>c.open&&c.send(m))},80);
+setInterval(()=>{if(!peer||!me||!RED.seed||me.hp<=0)return;if(semilla!==RED.seed){if(run)start(me.k);return}const m={t:'p',id:peer.id,nom:nombre(),k:me.k,x:me.x,y:me.y,a:me.a,step:me.step,grow:me.grow,atk:me.cd>.1?.3:0,agach:!!me.agach,sleep:!!me.sleep,sex:me.sex,mg:RED.mg,hp:me.hp,hunger:me.hunger,thirst:me.thirst,par:RED.par,lleva:me.lleva||0,mv:performance.now()-me.moved<120};conns.forEach(c=>c.open&&c.send(m))},80);
 setInterval(()=>{for(const[id,o]of Object.entries(RED.otros)){if(performance.now()-o.visto>4000){delete RED.otros[id];continue}o.x+=(o.tx-o.x)*.35;o.y+=(o.ty-o.y)*.35}$('red').hidden=run},33);
 })();
 </script></body></html>
