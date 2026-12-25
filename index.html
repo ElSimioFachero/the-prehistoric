@@ -724,18 +724,23 @@ function extra(c,m){
  if(m.t=='isla'){RED.cliente=true;espejo=new Map()}
  if(m.t=='a'){if(!RED.cliente||!me||semilla!==RED.seed)return true;const ahora=performance.now();
   npcs=m.l.map(([id,mv,atk,reloj,...v])=>{let n=espejo.get(id);if(!n){n={uid:id,cd:0,angry:0,think:0};espejo.set(id,n)}F.forEach((k,i)=>n[k]=v[i]??0);if(n.barra)n.barra=clock+n.barra-reloj;n.moved=mv?ahora+200:0;n.atk=atk;return n});return true}
- if(m.t=='golpe'){const n=npcs.find(n=>n.uid===m.uid);if(host&&n&&!n.dead){n.hp-=m.d;n.angry=5;n.barra=clock+4;if(n.hp<=0)matar(n)}return true}
+ if(m.t=='golpe'){const n=npcs.find(n=>n.uid===m.uid);if(host&&n&&!n.dead){n.hp-=m.d;n.angry=8;n.sleep=false;const q=prox(m.de);if(q)n.foe=q;n.barra=clock+4;if(n.hp<=0)matar(n)}return true}
  if(m.t=='come'){const n=npcs.find(n=>n.uid===m.uid);if(host&&n)n.meat=Math.max(0,n.meat-m.q);return true}
  if(m.t=='dano'){if(m.to===peer.id){if(run&&me.hp>0){me.hp-=m.d;me.sleep=false;me.cause='atacado por '+m.nom;say(m.nom+' te atacó: -'+m.d)}}else if(host)conns.forEach(d=>d.peer===m.to&&d.send(m));return true}
  if(social(m))return true;
  return false}
-const g0=golpear;golpear=(a,t,x)=>{if(a===me&&t.mg&&t.mg===RED.mg)return{d:0};const r=g0(a,t,x);if(RED.cliente&&a===me&&t.uid)enviar({t:'golpe',uid:t.uid,d:r.d});return r};
+const g0=golpear;golpear=(a,t,x)=>{if(a===me&&t.mg&&t.mg===RED.mg)return{d:0};const r=g0(a,t,x);if(RED.cliente&&a===me&&t.uid)enviar({t:'golpe',uid:t.uid,d:r.d,de:peer.id});return r};
 const e0=eat;eat=()=>{const antes=npcs.filter(n=>n.dead).map(n=>[n,n.meat]);e0();if(RED.cliente)for(const[n,q]of antes)if(n.meat<q)enviar({t:'come',uid:n.uid,q:q-n.meat})};
 const k0=cargar;cargar=()=>{const antes=npcs.filter(n=>n.dead).map(n=>[n,n.meat]);k0();if(RED.cliente)for(const[n,q]of antes)if(n.meat<q)enviar({t:'come',uid:n.uid,q:q-n.meat})};
 const fant={};
-RED.con=(n,f)=>{if(!host||!conns.length)return f();let mejor=me.hp>0?dist(n,me):1e9,o;for(const[id,r]of Object.entries(RED.otros))if(dist(n,r)<mejor){mejor=dist(n,r);o=[id,r]}
- if(!o)return f();const yo=me,s0=say,p=fant[o[0]]||(fant[o[0]]={...yo});Object.assign(p,o[1],{hp:1e4,g:0,pair:null,bleed:0,frac:0,atur:0,esp:null,lleva:o[1].lleva||0});me=p;say=()=>{};
- try{f()}finally{me=yo;say=s0;const d=Math.round(1e4-p.hp);if(d>0)conns.forEach(c=>c.peer===o[0]&&c.send({t:'dano',to:o[0],d,nom:'Un '+SP[n.k][0]}))}};
+const prox=id=>{const r=RED.otros[id];if(!r)return null;const p=fant[id]||(fant[id]={...me,id});Object.assign(p,r,{id,dead:false,g:0,pair:null,bleed:0,frac:0,atur:0,esp:null,lleva:r.lleva||0,hunger:100,thirst:100});return p};
+RED.con=(n,f)=>{if(!host||!conns.length)return f();
+ for(const k of['tgt','foe','amenaza'])if(n[k]&&n[k].id&&!RED.otros[n[k].id])n[k]=null;
+ let p=null,fijo=[n.tgt,n.foe].find(t=>t&&(t===me||t.id));
+ if(fijo){if(fijo===me)return f();p=prox(fijo.id)}
+ else{let mejor=me.hp>0?dist(n,me):1e9,id=null;for(const[i,r]of Object.entries(RED.otros))if(dist(n,r)<mejor){mejor=dist(n,r);id=i}if(id)p=prox(id)}
+ if(!p)return f();const yo=me,s0=say,todos=ents;p.hp=1e4;me=p;ents=todos.map(e=>e===yo?p:e);say=()=>{};
+ try{f()}finally{me=yo;ents=todos;say=s0;const d=Math.round(1e4-p.hp);if(d>0)conns.forEach(c=>c.peer===p.id&&c.send({t:'dano',to:p.id,d,nom:'Un '+SP[n.k][0]}))}};
 RED.seguir=(n,dt)=>{n.cd-=dt;n.atk-=dt;n.grow=Math.min(1,n.grow+dt/480);let l=[me,...Object.values(RED.otros)].filter(o=>(o===me?RED.mg:o.mg)===n.mg);if(!l.length)return;
  const t=l.sort((a,b)=>dist(n,a)-dist(n,b))[0];if(dist(n,t)>45){n.a=Math.atan2(t.y-n.y,t.x-n.x);move(n,SP[n.k][6]*.9,dt)}};
 const a0=attack;attack=()=>{const cd=me.cd;a0();if(!peer||cd>0||!(me.cd>0))return;for(const[id,o]of Object.entries(RED.otros))if(!amigo(o)&&near(o,alcance(me,o)+8)&&Math.cos(Math.atan2(o.y-me.y,o.x-me.x)-me.a)>.2){const d=Math.round(fuerza(me));enviar({t:'dano',to:id,d,nom:nombre()});say('Atacaste a '+o.nom+': '+d);break}};
