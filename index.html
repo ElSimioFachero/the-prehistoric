@@ -178,7 +178,7 @@ function pensar(n,dt){
  let corre=false;const paso=(ang,m=1)=>ir(n,ang,vel(n)*m*(corre?1.5:1),dt);
  const sprint=()=>{if(n.st<=1)n.tired=1;if(n.st>40)n.tired=0;corre=!n.tired&&!(n.frac>0);n.corria=corre;if(corre)n.st-=34*dt};
  n.st=Math.min(100,n.st+12*dt);
- const pegar=t=>{n.a=hacia(n,t);if(HAB[n.k]&&!(n.espCd>0)&&n.grow>.5&&dist(n,t)<alcance(n,t)+(n.k=='tri'?130:12)&&(n.k=='estego'||!(n.frac>0))){n.espCd=12;n.esp={t:0,hit:[],obj:t};if(t==me)say('¡'+SP[n.k][0]+' usa '+HAB[n.k].n.toLowerCase()+'!',2);return}if(dist(n,t)>alcance(n,t)){sprint();paso(n.a)}else if(n.cd<=0){n.cd=1.2;n.atk=.4;golpear(n,t)}};
+ const pegar=t=>{n.a=hacia(n,t);if(HAB[n.k]&&!(n.espCd>0)&&n.grow>.5&&dist(n,t)<alcance(n,t)+(n.k=='tri'?130:12)&&(n.k=='estego'||!(n.frac>0))){n.espCd=12;n.esp={t:0,hit:[],obj:t};if(t==me)say('¡'+SP[n.k][0]+' usa '+HAB[n.k].n.toLowerCase()+'!',2);return}if(dist(n,t)>alcance(n,t)){sprint();paso(n.a)}else if(n.cd<=0){n.cd=1.2;n.atk=.4;t.por='Un '+s[0];golpear(n,t)}};
  if(duel==n){if(dist(n,me)>450)return finDuelo(false);return pegar(me)}
  // 1. defenderse (o escapar si está malherido)
  const f=n.foe;
@@ -186,10 +186,10 @@ function pensar(n,dt){
  if(n.atk>0)return;
  // 2. huir de carnívoros
  let miedo=nearest(ents,n,(o,d)=>{if(o==n||o.dead||o.k==n.k)return false;
-  if(o==me){if(!s[1])return d<(SP[me.k][1]?110:45)*(me.agach?.45:1)&&(!dino||maxHp(o)>maxHp(n)*.6);return false}
+  if(o==me||o.jug){if(!s[1])return d<(SP[o.k][1]?110:45)*(o.agach?.45:1)&&(!dino||maxHp(o)>maxHp(n)*.6);return false}
   return !carn&&esDino(o.k)&&SP[o.k][1]&&d<(o.tgt==n?220:100)*(dormia?.5:1)&&maxHp(o)>maxHp(n)*.6});
  if(miedo){n.amenaza=miedo;n.susto=2.5}else if(n.susto>0&&n.amenaza&&!n.amenaza.dead&&dist(n,n.amenaza)<400)miedo=n.amenaza;
- if(miedo){sprint();paso(hacia(miedo,n));if(n.k=='compy'&&miedo==me&&dist(n,me)<18&&n.cd<=0){n.cd=1.2;n.atk=.4;n.a+=Math.PI;golpear(n,me)}return}
+ if(miedo){sprint();paso(hacia(miedo,n));if(n.k=='compy'&&(miedo==me||miedo.jug)&&dist(n,miedo)<18&&n.cd<=0){n.cd=1.2;n.atk=.4;n.a+=Math.PI;golpear(n,miedo)}return}
  if(carn&&n.hunger<70){const c=nearest(trozos,n,(o,d)=>o.meat>0&&d<300);if(c){if(dist(n,c)>24)return paso(hacia(n,c));if(n.bite<=0){n.bite=1;n.comiendo=1.3;const q=Math.min(20,c.meat);c.meat-=q;n.hunger=Math.min(100,n.hunger+q)}return}}
  if(n.nid&&n.hunger>=35&&n.thirst>=45){if(dist(n,n.nid)>50)return paso(hacia(n,n.nid));n.sleep=esNoche();return}
  // manada: seguir al líder (o al jugador) y esperar si se lo piden
@@ -218,9 +218,9 @@ function pensar(n,dt){
      if(n.bite<=0){n.bite=1;n.comiendo=1.3;const q=Math.min(20,c.meat);c.meat-=q;n.hunger=Math.min(100,n.hunger+q)}return}
     // los velocirraptores se animan con presas más grandes
     const puede=o=>o!=n&&!o.dead&&o.k!=n.k&&maxHp(o)<=maxHp(n)*(n.k=='velo'?1.6:1.15);
-    const ve=(o,d)=>d<(o==me?180+120*Math.min(1,escala(me)):300)*(esNoche()?1.3:1)*(o.bleed>0?1.5:1)*(clima=='lluvia'?.75:1);
+    const ve=(o,d)=>d<(o==me||o.jug?180+120*Math.min(1,escala(o)):300)*(esNoche()?1.3:1)*(o.bleed>0?1.5:1)*(clima=='lluvia'?.75:1);
     if(n.tgt&&(!puede(n.tgt)||(protegido(n.tgt)&&!intruso(n))||dist(n,n.tgt)>450||(n.chase+=dt)>12)){n.tgt=null;n.rest=8}
-    if(!n.tgt&&n.rest<=0){n.tgt=nearest(ents,n,(o,d)=>puede(o)&&ve(o,d)&&cerca(o)&&(!protegido(o)||intruso(n))&&(o!=me||clock>20));n.chase=0;
+    if(!n.tgt&&n.rest<=0){n.tgt=nearest(ents,n,(o,d)=>puede(o)&&ve(o,d)&&cerca(o)&&(!protegido(o)||intruso(n))&&(!(o==me||o.jug)||clock>20));n.chase=0;
      if(n.tgt&&protegido(n.tgt))say('¡Un '+s[0]+' hambriento entra a tu nido! Es a muerte',2);else if(n.tgt==me)say('¡Un '+s[0]+' te está cazando!',2);if(n.tgt==me&&esDino(n.k))rugir(n,.9)}
     if(n.tgt)return pegar(n.tgt)}
    else{const p=nearest(plants,n,o=>o.food>=1&&cerca(o));
@@ -456,7 +456,7 @@ function heredar(){const c=crias().sort((a,b)=>b.grow-a.grow)[0],p=me.pair,g0=me
   if(!npcs.some(o=>!o.dead&&o.k==me.k&&o.sex!=me.sex&&o.g!=g0&&adulto(o))){const o=make(me.k,1,900);o.sex=otro(me.sex);npcs.push(o)}}
  duel=null;esperando=false}
 let ents=[];
-function updateNpcs(dt){clock+=dt;ents=[me,...npcs];
+function updateNpcs(dt){clock+=dt;ents=[me,...RED.jug(),...npcs];
  updateNido(dt);
  (RED.cliente?[]:npcs).forEach((n,i)=>{if(n.cadaver){n.dead+=dt;if(n.dead>240||(n.meat<=0&&n.dead>15))n.borrar=true;return}if(n.mg&&!n.dead)return RED.seguir(n,dt);if(n.k=='deino'){if(!n.dead)return pensarDeino(n,dt);n.dead+=dt;if(n.dead>60||(n.meat<=0&&n.dead>15))npcs[i]=makeDeino();return}if(n.dead){n.dead+=dt;if(n.hijo||n.crecido||n.padre){if(n.dead>60){n.oculto=true;n.meat=0}return}if(n.dead>60||(n.meat<=0&&n.dead>15)){
    // jugando como T. rex, la nueva hembra tarda dos días
@@ -684,7 +684,7 @@ addEventListener('touchstart',()=>{TACTIL=true},{passive:true});
 $('menu').addEventListener('click',()=>{if(TACTIL&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})});}
 </script>
 
-<div id="red"><button id="rAbrir">👥 Multijugador</button><div id="rCaja" hidden>
+<div id="red"><button id="rAbrir">👥 Multijugador · v7</button><div id="rCaja" hidden>
 <input id="rNom" maxlength="10" placeholder="Tu nombre"><button id="rCrear">Crear partida</button>
 <input id="rCod" maxlength="5" placeholder="Código"><button id="rUnir">Unirse</button><p id="rEst">Creá una partida o poné el código.</p></div></div>
 <style>#red{position:fixed;z-index:20;top:6px;right:6px;text-align:right}#rCaja{background:#14322fee;border:2px solid #d8b45a;padding:8px;width:240px}#red input{width:90%;margin:3px;padding:8px;font:inherit;text-transform:uppercase}#red button{margin:3px;padding:8px 10px}
@@ -733,14 +733,10 @@ const g0=golpear;golpear=(a,t,x)=>{if(a===me&&t.mg&&t.mg===RED.mg)return{d:0};co
 const e0=eat;eat=()=>{const antes=npcs.filter(n=>n.dead).map(n=>[n,n.meat]);e0();if(RED.cliente)for(const[n,q]of antes)if(n.meat<q)enviar({t:'come',uid:n.uid,q:q-n.meat})};
 const k0=cargar;cargar=()=>{const antes=npcs.filter(n=>n.dead).map(n=>[n,n.meat]);k0();if(RED.cliente)for(const[n,q]of antes)if(n.meat<q)enviar({t:'come',uid:n.uid,q:q-n.meat})};
 const fant={};
-const prox=id=>{const r=RED.otros[id];if(!r)return null;const p=fant[id]||(fant[id]={...me,id});Object.assign(p,r,{id,dead:false,g:0,pair:null,bleed:0,frac:0,atur:0,esp:null,lleva:r.lleva||0,hunger:100,thirst:100});return p};
-RED.con=(n,f)=>{if(!host||!conns.length)return f();
- for(const k of['tgt','foe','amenaza'])if(n[k]&&n[k].id&&!RED.otros[n[k].id])n[k]=null;
- let p=null,fijo=[n.tgt,n.foe].find(t=>t&&(t===me||t.id));
- if(fijo){if(fijo===me)return f();p=prox(fijo.id)}
- else{let mejor=me.hp>0?dist(n,me):1e9,id=null;for(const[i,r]of Object.entries(RED.otros))if(dist(n,r)<mejor){mejor=dist(n,r);id=i}if(id)p=prox(id)}
- if(!p)return f();const yo=me,s0=say,todos=ents;p.hp=1e4;me=p;ents=todos.map(e=>e===yo?p:e);say=()=>{};
- try{f()}finally{me=yo;ents=todos;say=s0;const d=Math.round(1e4-p.hp);if(d>0)conns.forEach(c=>c.peer===p.id&&c.send({t:'dano',to:p.id,d,nom:'Un '+SP[n.k][0]}))}};
+const prox=id=>{const r=RED.otros[id];if(!r)return null;const p=fant[id]||(fant[id]={...me,id,hp:1e4,jug:true});Object.assign(p,r,{id,dead:false,g:0,pair:null,bleed:0,frac:0,atur:0,esp:null,lleva:r.lleva||0,hunger:100,thirst:100});return p};
+RED.jug=()=>{if(!host)return[];const l=[];
+ for(const id in fant){const p=fant[id],d=Math.round(1e4-p.hp);p.hp=1e4;p.dead=!RED.otros[id];if(d>0)conns.forEach(c=>c.peer===id&&c.send({t:'dano',to:id,d,nom:p.por||'Un animal'}))}
+ for(const id in RED.otros){const p=prox(id);if(p)l.push(p)}return l};
 RED.seguir=(n,dt)=>{n.cd-=dt;n.atk-=dt;n.grow=Math.min(1,n.grow+dt/480);let l=[me,...Object.values(RED.otros)].filter(o=>(o===me?RED.mg:o.mg)===n.mg);if(!l.length)return;
  const t=l.sort((a,b)=>dist(n,a)-dist(n,b))[0];if(dist(n,t)>45){n.a=Math.atan2(t.y-n.y,t.x-n.x);move(n,SP[n.k][6]*.9,dt)}};
 const a0=attack;attack=()=>{const cd=me.cd;a0();if(!peer||cd>0||!(me.cd>0))return;for(const[id,o]of Object.entries(RED.otros))if(!amigo(o)&&near(o,alcance(me,o)+8)&&Math.cos(Math.atan2(o.y-me.y,o.x-me.x)-me.a)>.2){const d=Math.round(fuerza(me));enviar({t:'dano',to:id,d,nom:nombre()});say('Atacaste a '+o.nom+': '+d);break}};
